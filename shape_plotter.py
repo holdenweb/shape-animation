@@ -67,8 +67,8 @@ def parse_and_plot(data, coords):
             perp_y /= perp_length
             
             # Center of the arc (to the right)
-            cx = mx + perp_x * radius
-            cy = my + perp_y * radius
+            cx = mx - perp_x * radius
+            cy = my - perp_y * radius
             
             # Calculate angles for the arc
             angle1 = np.degrees(np.arctan2(y1 - cy, x1 - cx))
