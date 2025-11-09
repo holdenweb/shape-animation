@@ -26,26 +26,28 @@ def parse_and_plot(data, coords):
         shape_type = parts[0]
         coord_keys = parts[1:]
 
+        coord_values = [coords[k] for k in coord_keys]
+
+        print("Values:", coord_values)
+
         if shape_type == 'poly':
             # Parse polygon coordinates
-            draw_poly(coord_keys, ax)
+            draw_poly(coord_values, ax)
 
         elif shape_type == 'arc':
-            draw_arc(coord_keys, ax)
+            draw_arc(coord_values, ax)
 
         elif shape_type == 'dot':
-            draw_dot(coord_keys, ax)
+            draw_dot(coord_values, ax)
 
     # Set axis properties
     ax.set_aspect('equal')
     ax.autoscale()
     return fig, ax
 
-def draw_dot(coord_keys, ax):
+def draw_dot(coords, ax):
     # Parse dot coordinates
-    x_key, y_key = coord_keys
-    x_val = coords[x_key]
-    y_val = coords[y_key]
+    x_val, y_val = coords
 
     # Create filled circle with radius 72 (interpret as 0.72 in plot units)
     radius = 80  # Adjust this if needed based on your coordinate scale
@@ -55,11 +57,9 @@ def draw_dot(coord_keys, ax):
                            linewidth=1)
     ax.add_patch(circle)
 
-def draw_arc(coord_keys, ax):
+def draw_arc(coords, ax):
     # Parse arc endpoints
-    x1_key, y1_key, x2_key, y2_key = coord_keys
-    x1, y1 = coords[x1_key], coords[y1_key]
-    x2, y2 = coords[x2_key], coords[y2_key]
+    x1, y1, x2, y2 = coords
 
     # Calculate arc center (90-degree arc, convex to the left)
     # For a 90-degree arc, the center is at distance r from both endpoints
@@ -105,14 +105,13 @@ def draw_arc(coord_keys, ax):
                     color='black', linewidth=8)
     ax.add_patch(arc)
 
-def draw_poly(coord_keys, ax):
+def draw_poly(coords, ax):
     points = []
-    for i in range(0, len(coord_keys), 2):
-        x_key = coord_keys[i]
-        y_key = coord_keys[i + 1]
-        x_val = coords[x_key]
-        y_val = coords[y_key]
+    for i in range(0, len(coords), 2):
+        x_val = coords[i]
+        y_val = coords[i+1]
         points.append([x_val, y_val])
+        print(f"Appended point ({x_val:.2f}, {y_val:.2f}")
 
     # Create and add polygon patch
     polygon = patches.Polygon(points, closed=True,
@@ -122,7 +121,6 @@ def draw_poly(coord_keys, ax):
     ax.add_patch(polygon)
 
 
-# Example usage
 if __name__ == "__main__":
 
     X = [15, 175, 615, 785, 882, 962, 1141, 1214, 1291, 1379, 1439, 1530, 1615, 1679, 1717, 1851, 1925, 2085]
