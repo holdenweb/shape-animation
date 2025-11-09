@@ -1,6 +1,7 @@
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 import numpy as np
+from math import sin, cos, pi
 
 def parse_and_plot(data, coords):
     """
@@ -16,6 +17,8 @@ def parse_and_plot(data, coords):
     fig, ax = plt.subplots(figsize=(10, 8))
     plt.axis('off')
 
+    matrix = transform(0, 1, (0, 0))
+
     lines = data.strip().split('\n')
 
     for line in lines:
@@ -25,14 +28,19 @@ def parse_and_plot(data, coords):
         parts = line.strip().split()
         shape_type = parts[0]
         coord_keys = parts[1:]
-
         coord_values = [coords[k] for k in coord_keys]
-        points = [(coord_values[i], coord_values[i+1]) for i in range(0, len(coord_values), 2)]
+        hg_points = np.array(
+            [
+                (coord_values[i], coord_values[i+1], 1)
+                for i in range(0, len(coord_values), 2)
+             ]
+        )
+        tf_points = hg_points @ matrix
+        points = tf_points[:, :2]
 
-        print("Values:", coord_values)
+        print("Points:", points)
 
         if shape_type == 'poly':
-            # Parse polygon coordinates
             draw_poly(points, ax)
 
         elif shape_type == 'arc':
@@ -48,11 +56,14 @@ def parse_and_plot(data, coords):
 
 def transform(theta, s, t):
     xt, yt = t
-    return np.array(
-        [s * cos(x), -s * sin(x), xt],
-        [s * sin(x), s * cos(x), yt],
+    return np.array([
+        [s * cos(theta), -s * sin(theta), xt],
+        [s * sin(theta), s * cos(theta), yt],
         [0, 0, 1]
-    )
+    ])
+
+# Note we could move to an architecture where each shape
+# is modelled by a class. Leaving it for now.
 
 def draw_dot(points, ax):
     # Parse dot coordinates
@@ -148,7 +159,6 @@ dot x8 y0
         coords[f"x{i}"] = X[i]
     for i, y in enumerate(Y):
         coords[f"y{i}"] = -Y[i]
-
 
     fig, ax = parse_and_plot(data, coords)
     plt.show()
