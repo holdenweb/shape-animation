@@ -17,7 +17,7 @@ def parse_and_plot(data, coords):
     fig, ax = plt.subplots(figsize=(10, 8))
     plt.axis('off')
 
-    matrix = transform(0, 1, (0, 0))
+    matrix = transform(pi/4, 0.1, (0, 0))
 
     lines = data.strip().split('\n')
 
