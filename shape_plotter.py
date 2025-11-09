@@ -15,9 +15,10 @@ def parse_and_plot(data, coords):
         Dictionary mapping coordinate keys (e.g., 'x0', 'y2') to numerical values
     """
     fig, ax = plt.subplots(figsize=(10, 8))
-    plt.axis('off')
+    # plt.axis('off')
 
-    matrix = transform(pi/4, 0.1, (0, 0))
+    scale_factor = 24.0
+    matrix = transform(pi*2, scale_factor, (2400, 2400))
 
     lines = data.strip().split('\n')
 
@@ -28,17 +29,16 @@ def parse_and_plot(data, coords):
         parts = line.strip().split()
         shape_type = parts[0]
         coord_keys = parts[1:]
-        coord_values = [coords[k] for k in coord_keys]
+        coord_values = [coords[k] if 'x' in k or 'y' in k else int(k) for k in coord_keys]
         hg_points = np.array(
             [
                 (coord_values[i], coord_values[i+1], 1)
-                for i in range(0, len(coord_values), 2)
+                    for i in range(0, len(coord_values), 2)
              ]
         )
         tf_points = hg_points @ matrix
         points = tf_points[:, :2]
-
-        print("Points:", points)
+        print("Points;", hg_points, points)
 
         if shape_type == 'poly':
             draw_poly(points, ax)
@@ -47,7 +47,7 @@ def parse_and_plot(data, coords):
             draw_arc(points, ax)
 
         elif shape_type == 'dot':
-            draw_dot(points, ax)
+            draw_dot(points,  ax)
 
     # Set axis properties
     ax.set_aspect('equal')
@@ -67,10 +67,9 @@ def transform(theta, s, t):
 
 def draw_dot(points, ax):
     # Parse dot coordinates
-    (x_val, y_val), = points
-
-    # Create filled circle with radius 72 (interpret as 0.72 in plot units)
-    radius = 80  # Adjust this if needed based on your coordinate scale
+    (x_val, y_val), (width, height) = points
+    print(points)
+    radius = width - x_val  # Adjust this if needed based on your coordinate scale
     circle = patches.Circle((x_val, y_val), radius,
                            facecolor='black',
                            edgecolor='black',
@@ -137,8 +136,21 @@ def draw_poly(points, ax):
 
 if __name__ == "__main__":
 
-    X = [15, 175, 615, 785, 882, 962, 1141, 1214, 1291, 1379, 1439, 1530, 1615, 1679, 1717, 1851, 1925, 2085]
-    Y = [87, 935, 1046, 1144, 1257, 2109, 2197]
+    X = [15, 175, 615, 785, 882, 962, 1141, 1214, 1291, 1379, 1439, 1530, 1615, 1679, 1717, 1851, 1925, 2085, 2215]
+    Y = [87, 935, 1046, 1144, 1257, 2109, 2197, 2287]
+
+    minx, miny = min(X), min(Y)
+    X = np.array(X, dtype="f") - minx
+    Y = np.array(Y, dtype="f") - miny
+
+    maxx, maxy = max(X), max(Y)
+    X = X / maxx
+    Y = Y / maxy
+
+    #X = minmax_scale(X)
+    #Y = minmax_scale(Y)
+
+    print(X); print(Y), print(np.dtype(Y[0]))
 
     # Data comprising the Holden Web logo
     data = """\
@@ -150,8 +162,8 @@ poly x9 y4 x7 y4 x10 y1 x12 y1
 poly x10 y1 x12 y1 x15 y4 x13 y4
 poly x15 y4 x13 y4 x16 y1 x17 y1
 arc x8 y0 x8 y5
-dot x8 y5
-dot x8 y0
+dot x8 y5 x9 y5
+dot x8 y0 x9 y0
 """
 
     coords = {}
