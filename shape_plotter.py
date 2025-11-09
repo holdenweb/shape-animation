@@ -28,84 +28,13 @@ def parse_and_plot(data, coords):
 
         if shape_type == 'poly':
             # Parse polygon coordinates
-            points = []
-            for i in range(0, len(coord_keys), 2):
-                x_key = coord_keys[i]
-                y_key = coord_keys[i + 1]
-                x_val = coords[x_key]
-                y_val = coords[y_key]
-                points.append([x_val, y_val])
-
-            # Create and add polygon patch
-            polygon = patches.Polygon(points, closed=True,
-                                     facecolor='black',
-                                     edgecolor='black',
-                                     linewidth=1)
-            ax.add_patch(polygon)
+            draw_poly(coord_keys, coords, ax)
 
         elif shape_type == 'arc':
-            # Parse arc endpoints
-            x1_key, y1_key, x2_key, y2_key = coord_keys
-            x1, y1 = coords[x1_key], coords[y1_key]
-            x2, y2 = coords[x2_key], coords[y2_key]
-
-            # Calculate arc center (90-degree arc, convex to the left)
-            # For a 90-degree arc, the center is at distance r from both endpoints
-            # where r = distance_between_endpoints / sqrt(2)
-
-            dx = x2 - x1
-            dy = y2 - y1
-            distance = np.sqrt(dx**2 + dy**2)
-            radius = distance / np.sqrt(2)
-
-            # Midpoint between endpoints
-            mid_x = (x1 + x2) / 2
-            mid_y = (y1 + y2) / 2
-
-            # Perpendicular direction (to the right of the line from p1 to p2)
-            # Rotate the direction vector 90 degrees clockwise
-            perp_x = dy
-            perp_y = -dx
-            perp_length = np.sqrt(perp_x**2 + perp_y**2)
-            perp_x /= perp_length
-            perp_y /= perp_length
-
-            # Center is at midpoint + perpendicular * (radius / sqrt(2))
-            # For a 90-degree arc, distance from midpoint to center is r/sqrt(2)
-            offset = radius / np.sqrt(2)
-            center_x = mid_x - perp_x * offset
-            center_y = mid_y - perp_y * offset
-
-            # Calculate angles
-            angle1 = np.degrees(np.arctan2(y1 - center_y, x1 - center_x))
-            angle2 = np.degrees(np.arctan2(y2 - center_y, x2 - center_x))
-
-            # Ensure we draw the correct 90-degree arc
-            # Normalize angles to ensure we go counterclockwise from angle1 to angle2
-            if angle2 < angle1:
-                angle2 += 360
-            if angle2 - angle1 > 180:
-                angle1, angle2 = angle2, angle1 + 360
-
-            # Create arc patch
-            arc = patches.Arc((center_x, center_y), 2*radius, 2*radius,
-                            angle=0, theta1=angle1, theta2=angle2,
-                            color='black', linewidth=8)
-            ax.add_patch(arc)
+            draw_arc(coord_keys, coords, ax)
 
         elif shape_type == 'dot':
-            # Parse dot coordinates
-            x_key, y_key = coord_keys
-            x_val = coords[x_key]
-            y_val = coords[y_key]
-
-            # Create filled circle with radius 72 (interpret as 0.72 in plot units)
-            radius = 80  # Adjust this if needed based on your coordinate scale
-            circle = patches.Circle((x_val, y_val), radius,
-                                   facecolor='black',
-                                   edgecolor='black',
-                                   linewidth=1)
-            ax.add_patch(circle)
+            draw_dot(coord_keys, coords, ax)
 
     # Set axis properties
     ax.set_aspect('equal')
@@ -116,6 +45,86 @@ def parse_and_plot(data, coords):
     # ax.set_title('Shape Plot')
 
     return fig, ax
+
+def draw_dot(coord_keys, coords, ax):
+    # Parse dot coordinates
+    x_key, y_key = coord_keys
+    x_val = coords[x_key]
+    y_val = coords[y_key]
+
+    # Create filled circle with radius 72 (interpret as 0.72 in plot units)
+    radius = 80  # Adjust this if needed based on your coordinate scale
+    circle = patches.Circle((x_val, y_val), radius,
+                           facecolor='black',
+                           edgecolor='black',
+                           linewidth=1)
+    ax.add_patch(circle)
+
+def draw_arc(coord_keys, coords, ax):
+    # Parse arc endpoints
+    x1_key, y1_key, x2_key, y2_key = coord_keys
+    x1, y1 = coords[x1_key], coords[y1_key]
+    x2, y2 = coords[x2_key], coords[y2_key]
+
+    # Calculate arc center (90-degree arc, convex to the left)
+    # For a 90-degree arc, the center is at distance r from both endpoints
+    # where r = distance_between_endpoints / sqrt(2)
+
+    dx = x2 - x1
+    dy = y2 - y1
+    distance = np.sqrt(dx**2 + dy**2)
+    radius = distance / np.sqrt(2)
+
+    # Midpoint between endpoints
+    mid_x = (x1 + x2) / 2
+    mid_y = (y1 + y2) / 2
+
+    # Perpendicular direction (to the right of the line from p1 to p2)
+    # Rotate the direction vector 90 degrees clockwise
+    perp_x = dy
+    perp_y = -dx
+    perp_length = np.sqrt(perp_x**2 + perp_y**2)
+    perp_x /= perp_length
+    perp_y /= perp_length
+
+    # Center is at midpoint + perpendicular * (radius / sqrt(2))
+    # For a 90-degree arc, distance from midpoint to center is r/sqrt(2)
+    offset = radius / np.sqrt(2)
+    center_x = mid_x - perp_x * offset
+    center_y = mid_y - perp_y * offset
+
+    # Calculate angles
+    angle1 = np.degrees(np.arctan2(y1 - center_y, x1 - center_x))
+    angle2 = np.degrees(np.arctan2(y2 - center_y, x2 - center_x))
+
+    # Ensure we draw the correct 90-degree arc
+    # Normalize angles to ensure we go counterclockwise from angle1 to angle2
+    if angle2 < angle1:
+        angle2 += 360
+    if angle2 - angle1 > 180:
+        angle1, angle2 = angle2, angle1 + 360
+
+    # Create arc patch
+    arc = patches.Arc((center_x, center_y), 2*radius, 2*radius,
+                    angle=0, theta1=angle1, theta2=angle2,
+                    color='black', linewidth=8)
+    ax.add_patch(arc)
+
+def draw_poly(coord_keys, coords, ax):
+    points = []
+    for i in range(0, len(coord_keys), 2):
+        x_key = coord_keys[i]
+        y_key = coord_keys[i + 1]
+        x_val = coords[x_key]
+        y_val = coords[y_key]
+        points.append([x_val, y_val])
+
+    # Create and add polygon patch
+    polygon = patches.Polygon(points, closed=True,
+                             facecolor='black',
+                             edgecolor='black',
+                             linewidth=1)
+    ax.add_patch(polygon)
 
 
 # Example usage
