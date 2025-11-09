@@ -27,27 +27,36 @@ def parse_and_plot(data, coords):
         coord_keys = parts[1:]
 
         coord_values = [coords[k] for k in coord_keys]
+        points = [(coord_values[i], coord_values[i+1]) for i in range(0, len(coord_values), 2)]
 
         print("Values:", coord_values)
 
         if shape_type == 'poly':
             # Parse polygon coordinates
-            draw_poly(coord_values, ax)
+            draw_poly(points, ax)
 
         elif shape_type == 'arc':
-            draw_arc(coord_values, ax)
+            draw_arc(points, ax)
 
         elif shape_type == 'dot':
-            draw_dot(coord_values, ax)
+            draw_dot(points, ax)
 
     # Set axis properties
     ax.set_aspect('equal')
     ax.autoscale()
     return fig, ax
 
-def draw_dot(coords, ax):
+def transform(theta, s, t):
+    xt, yt = t
+    return np.array(
+        [s * cos(x), -s * sin(x), xt],
+        [s * sin(x), s * cos(x), yt],
+        [0, 0, 1]
+    )
+
+def draw_dot(points, ax):
     # Parse dot coordinates
-    x_val, y_val = coords
+    (x_val, y_val), = points
 
     # Create filled circle with radius 72 (interpret as 0.72 in plot units)
     radius = 80  # Adjust this if needed based on your coordinate scale
@@ -57,9 +66,9 @@ def draw_dot(coords, ax):
                            linewidth=1)
     ax.add_patch(circle)
 
-def draw_arc(coords, ax):
+def draw_arc(points, ax):
     # Parse arc endpoints
-    x1, y1, x2, y2 = coords
+    (x1, y1), (x2, y2) = points
 
     # Calculate arc center (90-degree arc, convex to the left)
     # For a 90-degree arc, the center is at distance r from both endpoints
@@ -105,13 +114,7 @@ def draw_arc(coords, ax):
                     color='black', linewidth=8)
     ax.add_patch(arc)
 
-def draw_poly(coords, ax):
-    points = []
-    for i in range(0, len(coords), 2):
-        x_val = coords[i]
-        y_val = coords[i+1]
-        points.append([x_val, y_val])
-        print(f"Appended point ({x_val:.2f}, {y_val:.2f}")
+def draw_poly(points, ax):
 
     # Create and add polygon patch
     polygon = patches.Polygon(points, closed=True,
