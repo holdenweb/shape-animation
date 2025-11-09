@@ -28,25 +28,20 @@ def parse_and_plot(data, coords):
 
         if shape_type == 'poly':
             # Parse polygon coordinates
-            draw_poly(coord_keys, coords, ax)
+            draw_poly(coord_keys, ax)
 
         elif shape_type == 'arc':
-            draw_arc(coord_keys, coords, ax)
+            draw_arc(coord_keys, ax)
 
         elif shape_type == 'dot':
-            draw_dot(coord_keys, coords, ax)
+            draw_dot(coord_keys, ax)
 
     # Set axis properties
     ax.set_aspect('equal')
     ax.autoscale()
-    # ax.grid(True, alpha=0.3)
-    # ax.set_xlabel('X')
-    # ax.set_ylabel('Y')
-    # ax.set_title('Shape Plot')
-
     return fig, ax
 
-def draw_dot(coord_keys, coords, ax):
+def draw_dot(coord_keys, ax):
     # Parse dot coordinates
     x_key, y_key = coord_keys
     x_val = coords[x_key]
@@ -60,7 +55,7 @@ def draw_dot(coord_keys, coords, ax):
                            linewidth=1)
     ax.add_patch(circle)
 
-def draw_arc(coord_keys, coords, ax):
+def draw_arc(coord_keys, ax):
     # Parse arc endpoints
     x1_key, y1_key, x2_key, y2_key = coord_keys
     x1, y1 = coords[x1_key], coords[y1_key]
@@ -110,7 +105,7 @@ def draw_arc(coord_keys, coords, ax):
                     color='black', linewidth=8)
     ax.add_patch(arc)
 
-def draw_poly(coord_keys, coords, ax):
+def draw_poly(coord_keys, ax):
     points = []
     for i in range(0, len(coord_keys), 2):
         x_key = coord_keys[i]
@@ -133,7 +128,7 @@ if __name__ == "__main__":
     X = [15, 175, 615, 785, 882, 962, 1141, 1214, 1291, 1379, 1439, 1530, 1615, 1679, 1717, 1851, 1925, 2085]
     Y = [87, 935, 1046, 1144, 1257, 2109, 2197]
 
-    # Sample data
+    # Data comprising the Holden Web logo
     data = """\
 poly x0 y1 x0 y4 x1 y4 x1 y1
 poly x0 y2 x0 y3 x3 y3 x3 y2
