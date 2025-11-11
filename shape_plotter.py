@@ -18,7 +18,7 @@ def parse_and_plot(data, coords):
     # plt.axis('off')
 
     scale_factor = 24.0
-    matrix = transform(pi*2, scale_factor, (2400, 2400))
+    matrix = transform(pi*2, scale_factor, (1200, 1200))
 
     lines = data.strip().split('\n')
 
