@@ -1,24 +1,13 @@
-import numpy as np
 from matplotlib import pyplot as plt
 from matplotlib import animation
 from matplotlib.transforms import Affine2D
-from math import pi, degrees
+from math import pi
 
 # --- GLOBAL/INIT SETUP ---
 # Define parameters
 nx = 20
 ny = 20
 frames = 200
-
-# Setup figure and axes
-fig = plt.figure()
-ax = plt.gca()
-ax.set_aspect(1)
-plt.axis([0, nx, 0, ny])
-
-# Create the single patch we will reuse and modify
-# We define it globally or as a variable outside init/animate for easy access.
-rect = None
 
 def init(rect):
     """Initializes the animation by creating and adding the patch."""
@@ -38,20 +27,69 @@ def animate(i, rect):
     The external transformation is now responsible for BOTH rotation and translation.
     """
 
-    # 1. Calculate the rotation and translation for frame 'i'
+    ## 1. Calculate the rotation and translation for frame 'i'
     theta_rad = pi * 2 * i / float(frames) # Full rotation over 200 frames
-    xt = i / 40.0  # Gradually increasing offset
-    yt = i / 40.0
+    xt = i / 10.0  # Gradually increasing offset
+    yt = i / 10.0
 
-    # 2. Define the combined Affine Transform (Scale=1, Rotate=theta, Translate=tv)
-    # The transform logic from your previous attempt is used here for accuracy.
+    #xpre, ypre = (
+        #-rect.get_width()rect.get_x() / 2,
+        #-(rect.get_height() + rect.get_y()) / 2,
+    #)
+    #xpost, ypost = -xpre, -ypre
+    ## 2. Define the combined Affine Transform (Scale=1, Rotate=theta, Translate=tv)
+    ## The transform logic from your previous attempt is used here for accuracy.
+    #tfm = Affine2D()
+    ## The order is Scale -> Rotate -> Translate
+    #tfm = (
+        #tfm.translate(xpre, ypre)
+        #.rotate(theta_rad)
+        #.translate(xpost, ypost)
+        #.scale(1)
+        #.translate(xt, yt)
+    #)
+
+    ## 3. Apply the combined transform to the existing patch
+    ## Note: We must chain with ax.transData to ensure the transform
+    ## is relative to the data coordinates (0-20), not the figure coordinates.
+    #rect.set_transform(tfm + ax.transData)
+    # Get the rectangle's dimensions and starting point
+    x_base = rect.get_x()
+    y_base = rect.get_y()
+    width = rect.get_width()
+    height = rect.get_height()
+
+    # Calculate the CENTRE of the rectangle (the rotation point)
+    center_x = x_base + width / 2.0
+    center_y = y_base + height / 2.0
+
+    # Define the pre-rotation translation (Move center TO origin)
+    x_to_origin = -center_x
+    y_to_origin = -center_y
+
+    # Define the post-rotation translation (Move origin BACK to center)
+    x_from_origin = center_x
+    y_from_origin = center_y
+
+    # 2. Define the combined Affine Transform
     tfm = Affine2D()
-    # The order is Scale -> Rotate -> Translate
-    tfm = tfm.scale(1).rotate(theta_rad).translate(xt, yt)
+
+    # 2a. Translate to Origin
+    tfm = tfm.translate(x_to_origin, y_to_origin)
+
+    # 2b. Rotate (The ONLY operation done at the origin)
+    tfm = tfm.rotate(theta_rad)
+
+    # 2c. Translate back from Origin (restores the patch's original position)
+    tfm = tfm.translate(x_from_origin, y_from_origin)
+
+    tfm = tfm.scale(0.5 + i / frames)
+
+    # 2d. Apply the Animation Offset (The final translation)
+    tfm = tfm.translate(xt, yt)
 
     # 3. Apply the combined transform to the existing patch
-    # Note: We must chain with ax.transData to ensure the transform
-    # is relative to the data coordinates (0-20), not the figure coordinates.
+    ax = rect.axes # Retrieve ax from the patch itself (better practice)
     rect.set_transform(tfm + ax.transData)
 
     # 4. Return the list of modified artists (required for blitting)
@@ -70,7 +108,6 @@ if __name__ == "__main__":
     single_rectangle = plt.Rectangle(
         (5, 7.5), 10, 5,
         color='black',
-        rotation_point=('center')
     )
 
     # Note: init_func must accept the arguments passed via fargs.
