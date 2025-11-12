@@ -4,6 +4,7 @@ from matplotlib.patches import Arc, Circle, Polygon
 from matplotlib.transforms import Affine2D
 from math import pi, sqrt
 import numpy as np
+import random
 
 # typing hacks
 from collections.abc import Iterator
@@ -98,8 +99,12 @@ class PatchHolder:
         p.theta = theta
         p.s = s
         p.t = (xt, yt)
-        p.shape = shape
         p.lw = 1
+        p.shape = shape
+        p.theta = 1 + (4 * pi * random.random())
+        p.s = 5 * random.random()
+        p.t = (random.random(), random.random())
+
 
 
 
@@ -263,8 +268,8 @@ dot 0 1 0 0 x8 y0 x9 y0
     # Setup figure and axes
     fig, ax = plt.subplots()
     ax.set_aspect(1)
-    ax.set_xlim(-4, 4)  # Added margin for translation
-    ax.set_ylim(-4, 4)
+    ax.set_xlim(-0.5, 4)  # Added margin for translation
+    ax.set_ylim(-1.5, 2)
 
     # Add patches to axes
     for holder in shape_specs:
@@ -283,7 +288,7 @@ dot 0 1 0 0 x8 y0 x9 y0
             (sp.patch for sp in shape_specs), ax
         ),  # Use a lambda to call init correctly
         frames=FRAMES,
-        interval=50,
+        interval=20,
         blit=True,
         repeat=False,
     )
