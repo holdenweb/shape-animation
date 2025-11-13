@@ -15,6 +15,7 @@ from matplotlib.axes import Axes
 nx = 20
 ny = 20
 FRAMES = 200
+ARC_LINEWIDTH = 3
 
 class MyArc(Arc):
 
@@ -47,6 +48,7 @@ class MyArc(Arc):
         center_x = mid_x - perp_x * offset
         center_y = mid_y - perp_y * offset
         self.centre = (center_x, center_y)
+        self.centroid = (mid_x, mid_y)
 
         # Calculate angles
         angle1 = np.degrees(np.arctan2(y1 - center_y, x1 - center_x))
@@ -68,24 +70,24 @@ class MyArc(Arc):
             theta1=angle1,
             theta2=angle2,
             color='black',
-            linewidth=8,
+            linewidth=ARC_LINEWIDTH,
         )
 
 class MyPolygon(Polygon):
 
     def __init__(self, coords, *args, **kwargs):
         points = pairwise(coords)
-        self.centre = tuple(sum(q) / len(q) for q in zip(*points))
+        self.centroid = tuple(sum(q) / len(q) for q in zip(*points))
         super().__init__(points, *args, **kwargs)
 
 
 class MyCircle(Circle):
 
     def __init__(self, coords, *args, **kwargs):
-        self.centre, (px, py) = pairwise(coords)
-        cx, cy = self.centre
+        self.centroid, (px, py) = pairwise(coords)
+        cx, cy = self.centroid
         radius = sqrt((px - cx) ** 2 + (py - cy) ** 2)
-        super().__init__(self.centre, radius, *args, **kwargs)
+        super().__init__(self.centroid, radius, *args, **kwargs)
 
 class PatchHolder:
 
@@ -95,15 +97,15 @@ class PatchHolder:
             if shape == "poly"
             else MyCircle if shape == "dot" else MyArc if shape == "arc" else None
         )
-        self.patch = p = patch_type(shape)(*args, **kwargs)
+        self.patch = p = patch_type(shape)(*args, color='black', **kwargs)
         p.theta = theta
         p.s = s
         p.t = (xt, yt)
-        p.lw = 1
+        p.lw = p.get_linewidth()
         p.shape = shape
-        p.theta = 1 + (4 * pi * random.random())
-        p.s = 5 * random.random()
-        p.t = (random.random(), random.random())
+        p.theta = 1 + (8 * pi * random.random())
+        p.s = 10 * random.random()
+        p.t = (random.random() * 5 - 2.5, random.random() * 5 - 2.5)
 
 
 
@@ -156,7 +158,7 @@ def draw_scene(
 
         ## 1. Calculate the rotation and translation for frame 'i'
         theta_rad = cp.theta * progress  # Full rotation over 200 frames
-        center_x, center_y = cp.centre
+        center_x, center_y = cp.centroid
         xt, yt = np.array(cp.t) * progress
 
         # Define the pre-rotation translation (Move center TO origin)
@@ -261,15 +263,15 @@ dot 0 1 0 0 x8 y0 x9 y0
     for i, x in enumerate(XX):
         coords[f"x{i}"] = x
     for i, y in enumerate(YY):
-        coords[f"y{i}"] = -y
+        coords[f"y{i}"] = -y + 1
 
 
     shape_specs: list[PatchHolder] = assemble(data, coords)
     # Setup figure and axes
     fig, ax = plt.subplots()
     ax.set_aspect(1)
-    ax.set_xlim(-0.5, 4)  # Added margin for translation
-    ax.set_ylim(-1.5, 2)
+    ax.set_xlim(-4, 4)  # Added margin for translation
+    ax.set_ylim(-4, 4)
 
     # Add patches to axes
     for holder in shape_specs:
