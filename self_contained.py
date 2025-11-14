@@ -66,21 +66,13 @@ class MyArc(Wedge):
         if angle2 - angle1 > 180:
             angle1, angle2 = angle2, angle1 + 360
 
-        # 1. Determine the thickness ('width' in data units)
-        # We need to use a value from the source data/kwargs for the thickness.
-        # Since the original patch used 'linewidth', we'll accept a 'thickness' kwarg
-        # or use a default if not found in the source data.
-        thickness = kwargs.pop(
-            'thickness', 0.05
-        )  # Assume a thickness of 0.05 if not specified
-
         # 2. Set the desired colors and properties.
         arc_color = kwargs.pop('color', kwargs.pop('ec', 'black'))  # Get desired color
 
         # Create the annular segment (Wedge with thickness)
         super().__init__(
             self.centre,
-            radius,  # Outer radius (r)
+            radius + (thickness / 2),  # Outer radius (r)
             theta1=angle1,
             theta2=angle2,
             width=thickness,  # Defines the thickness of the filled ring segment (in data units)
@@ -90,62 +82,6 @@ class MyArc(Wedge):
             facecolor=arc_color,  # Fill the width with the arc color
             **kwargs,
         )
-
-        self.arc_width = thickness
-
-    # def __init__(self, thickness, coords, *args, **kwargs):
-    # x1, y1, x2, y2 = coords
-    ## Calculate arc center (90-degree arc, convex to the left)
-    ## For a 90-degree arc, the center is at distance r from both endpoints
-    ## where r = distance_between_endpoints / sqrt(2)
-
-    # dx = x2 - x1
-    # dy = y2 - y1
-    # distance = np.sqrt(dx**2 + dy**2)
-    # radius = distance / np.sqrt(2)
-
-    ## Midpoint between endpoints
-    # mid_x = (x1 + x2) / 2
-    # mid_y = (y1 + y2) / 2
-
-    ## Perpendicular direction (to the right of the line from p1 to p2)
-    ## Rotate the direction vector 90 degrees clockwise
-    # perp_x = dy
-    # perp_y = -dx
-    # perp_length = np.sqrt(perp_x**2 + perp_y**2)
-    # perp_x /= perp_length
-    # perp_y /= perp_length
-
-    ## Center is at midpoint + perpendicular * (radius / sqrt(2))
-    ## For a 90-degree arc, distance from midpoint to center is r/sqrt(2)
-    # offset = radius / np.sqrt(2)
-    # center_x = mid_x - perp_x * offset
-    # center_y = mid_y - perp_y * offset
-    # self.centre = (center_x, center_y)
-    # self.centroid = (mid_x, mid_y)
-
-    ## Calculate angles
-    # angle1 = np.degrees(np.arctan2(y1 - center_y, x1 - center_x))
-    # angle2 = np.degrees(np.arctan2(y2 - center_y, x2 - center_x))
-
-    ## Ensure we draw the correct 90-degree arc
-    ## Normalize angles to ensure we go counterclockwise from angle1 to angle2
-    # if angle2 < angle1:
-    # angle2 += 360
-    # if angle2 - angle1 > 180:
-    # angle1, angle2 = angle2, angle1 + 360
-
-    ## Create arc patch
-    # super().__init__(
-    # self.centre,
-    # 2 * radius,
-    # 2 * radius,
-    # angle=0,
-    # theta1=angle1,
-    # theta2=angle2,
-    # color='black',
-    # linewidth=ARC_LINEWIDTH,
-    # )
 
 
 class MyPolygon(Polygon):
@@ -229,7 +165,6 @@ def draw_scene(
     for cp in patch_list:
 
         scale_factor = 1 + (cp.s - 1) * progress
-        cp.set_linewidth(cp.lw * scale_factor)
 
         ## 1. Calculate the rotation and translation for frame 'i'
         theta_rad = cp.theta * progress  # Full rotation over 200 frames
@@ -307,7 +242,7 @@ if __name__ == "__main__":
         1925,
         2085,
         2215,
-        100,
+        75,
     ]
     Y = [87, 935, 1046, 1144, 1257, 2109, 2197, 2287]
 
@@ -332,7 +267,7 @@ poly 0 1 0 0 x5 y1 x6 y1 x9 y4 x7 y4
 poly 0 1 0 0 x9 y4 x7 y4 x10 y1 x12 y1
 poly 0 1 0 0 x10 y1 x12 y1 x15 y4 x13 y4
 poly 0 1 0 0 x15 y4 x13 y4 x16 y1 x17 y1
-arc 3 4 0.15 0.15 x18 x8 y0 x8 y5
+arc 3 4 0.15 0.15 x19 x8 y0 x8 y5
 dot 0 1 0 0 x8 y5 x9 y5
 dot 0 1 0 0 x8 y0 x9 y0
 """
