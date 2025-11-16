@@ -1,10 +1,11 @@
 from matplotlib import pyplot as plt
 from matplotlib import animation
-from matplotlib.patches import Wedge, Circle, Polygon
-from matplotlib.transforms import Affine2D
+from matplotlib.patches import Patch, Wedge, Circle, Polygon
+from matplotlib.transforms import Affine2D, Bbox
 from math import pi, sqrt
 import numpy as np
 import random
+import pytweening
 
 # typing hacks
 from collections.abc import Iterator
@@ -18,14 +19,34 @@ FRAMES = 200
 ARC_LINEWIDTH = 3
 
 
+class ShapeDefinition:
+
+
+    def __init__(self, theta, s, xt, yt, shape, *args, **kwargs):
+        p_type = {"poly": MyPolygon, "dot": MyCircle, "arc": MyArc}[shape]
+        self.patch: Patch = p_type(self, *args, color='black', **kwargs)
+        self.theta = theta
+        self.s = s
+        self.t = (xt, yt)
+        self.lw = self.patch.get_linewidth()
+        self.shape = shape
+        self.theta = 1 + (8 * pi * random.random())
+        self.s = 10 * random.random()
+        self.t = (random.random() * 5 - 2.5, random.random() * 5 - 2.5)
+
+
+
+    def set_centroid(self, x: float, y: float):
+        self.centroid: tuple[float, float] = (x, y)
+
+
 class MyArc(Wedge):
     """
     A filled, annular segment (Wedge) used to represent a thick arc.
     The visible width is defined by the 'width' parameter, which scales with data units.
     """
 
-
-    def __init__(self, args, **kwargs):
+    def __init__(self, sh: ShapeDefinition, args, **kwargs):
         # Calculate arc center (90-degree arc, convex to the left)
         # For a 90-degree arc, the center is at distance r from both endpoints
         # where r = distance_between_endpoints / sqrt(2)
@@ -53,7 +74,7 @@ class MyArc(Wedge):
         center_x = mid_x - perp_x * offset
         center_y = mid_y - perp_y * offset
         self.centre = (center_x, center_y)
-        self.centroid = (mid_x, mid_y)
+        sh.set_centroid(mid_x, mid_y)
 
         # Calculate angles
         angle1 = np.degrees(np.arctan2(y1 - center_y, x1 - center_x))
@@ -86,39 +107,21 @@ class MyArc(Wedge):
 
 class MyPolygon(Polygon):
 
-    def __init__(self, coords, *args, **kwargs):
+
+    def __init__(self, shape, coords, *args, **kwargs):
         points = pairs_of(coords)
-        self.centroid = tuple(sum(q) / len(q) for q in zip(*points))
+        shape.set_centroid(*(sum(q) / len(q) for q in zip(*points)))
         super().__init__(points, *args, **kwargs)
 
 
 class MyCircle(Circle):
 
-    def __init__(self, coords, *args, **kwargs):
-        self.centroid, (px, py) = pairs_of(coords)
-        cx, cy = self.centroid
+
+    def __init__(self, shape, coords, *args, **kwargs):
+        (cx, cy), (px, py) = pairs_of(coords)
+        shape.set_centroid(cx, cy)
         radius = sqrt((px - cx) ** 2 + (py - cy) ** 2)
-        super().__init__(self.centroid, radius, *args, **kwargs)
-
-
-class ShapeDefinition:
-
-    def __init__(self, shape, theta, s, xt, yt, *args, **kwargs):
-        patch_type = lambda shape: (
-            MyPolygon
-            if shape == "poly"
-            else MyCircle if shape == "dot" else MyArc if shape == "arc" else None
-        )
-        p_type = patch_type(shape)
-        self.patch = p = p_type(*args, color='black', **kwargs)
-        p.theta = theta
-        p.s = s
-        p.t = (xt, yt)
-        p.lw = p.get_linewidth()
-        p.shape = shape
-        p.theta = 1 + (8 * pi * random.random())
-        p.s = 10 * random.random()
-        p.t = (random.random() * 5 - 2.5, random.random() * 5 - 2.5)
+        super().__init__(shape.centroid, radius, *args, **kwargs)
 
 
 def pairs_of(coords):
@@ -126,7 +129,7 @@ def pairs_of(coords):
     return points
 
 
-def marshal(data, coords) -> list[ShapeDefinition]:
+def create_shapes(data: str, coords: dict[str, float]) -> list[ShapeDefinition]:
     """
     Parse data string and plot shapes using matplotlib patches.
 
@@ -151,25 +154,27 @@ def marshal(data, coords) -> list[ShapeDefinition]:
         ]
         result.append(
             ShapeDefinition(
-                shape_type, float(theta), float(s), float(tx), float(ty), coord_values
+                float(theta), float(s), float(tx), float(ty), shape_type, coord_values
             )
         )
 
     return result
 
 
-def draw_scene(
-    patch_list: Iterator[MyArc | MyCircle | MyPolygon], i: int, ax: Axes, visible=True
-):
-    progress = 1 - i / FRAMES
-    for cp in patch_list:
+def draw_scene(shape_list: Iterator[ShapeDefinition], i: int, ax: Axes, visible=True):
 
-        scale_factor = 1 + (cp.s - 1) * progress
+    tween_val = pytweening.easeOutCubic(i / FRAMES)
+    progress = 1 - tween_val  # We run backwards ;-)
+    boxes: list[Bbox] = []
+
+    for shape in shape_list:
+        cp = shape.patch
+        scale_factor = 1 + (shape.s - 1) * progress
 
         ## 1. Calculate the rotation and translation for frame 'i'
-        theta_rad = cp.theta * progress  # Full rotation over 200 frames
-        center_x, center_y = cp.centroid
-        xt, yt = np.array(cp.t) * progress
+        theta_rad = shape.theta * progress  # Full rotation over 200 frames
+        center_x, center_y = shape.centroid
+        xt, yt = np.array(shape.t) * progress
 
         # Define the pre-rotation translation (Move center TO origin)
         x_to_origin = -center_x
@@ -197,27 +202,31 @@ def draw_scene(
         tfm = tfm.translate(xt, yt)
 
         # 3. Apply the combined transform to the existing patch
-        cp.set_transform(tfm + ax.transData)
         cp.set_visible(visible)
+        cp.set_transform(tfm)
+        boxes.append(cp.get_extents())
+        cp.set_transform(tfm + ax.transData) # Re-apply the full transform        boxes.append(cp.get_extents())
+
+    #ax_lim = 4 - 2.7 * tween_val
+    #ax.set_xlim(-ax_lim / 4, ax_lim)
+    #ax.set_ylim(-ax_lim / 4, ax_lim)
 
 
-def init(
-    patch_list: Iterator[MyArc | MyCircle | MyPolygon], ax: Axes
-) -> Iterator[MyArc | MyCircle | MyPolygon]:
-    draw_scene(patch_list, FRAMES, ax, visible=False)
-    return patch_list
+def init(shape_list: Iterator[ShapeDefinition], ax: Axes) -> list[Patch]:
+    draw_scene(shape_list, FRAMES, ax, visible=False)
+    return [sh.patch for sh in shape_list]
 
 
 def animate(
-    i, patch_holders: list[MyArc | MyCircle | MyPolygon], ax: Axes
+    i, shape_list: Iterator[ShapeDefinition], ax: Axes
 ) -> Iterator[MyArc | MyCircle | MyPolygon]:
     """
     Updates the position and rotation of a list of patches for each frame 'i'.
     """
-    draw_scene(my_patches := [cp.patch for cp in patch_holders], i + 1, ax)
+    draw_scene(shape_list, i + 1, ax)
     # 4. Return the list of modified artists (required for blitting)
 
-    return my_patches
+    return [cp.patch for cp in shape_list]
 
 
 if __name__ == "__main__":
@@ -278,12 +287,12 @@ dot 0 1 0 0 x8 y0 x9 y0
     for i, y in enumerate(YY):
         coords[f"y{i}"] = -y + 1
 
-    shape_specs: list[ShapeDefinition] = marshal(data, coords)
+    shape_specs: list[ShapeDefinition] = create_shapes(data, coords)
     # Setup figure and axes
     fig, ax = plt.subplots()
     ax.set_aspect(1)
-    ax.set_xlim(-4, 4)  # Added margin for translation
-    ax.set_ylim(-4, 4)
+    ax.set_xlim(-0.25, 4)  # Added margin for translation
+    ax.set_ylim(-0.25, 4)
 
     # Add patches to axes
     for holder in shape_specs:
@@ -298,9 +307,7 @@ dot 0 1 0 0 x8 y0 x9 y0
         animate,
         # Pass the rectangle object as a fixed argument to 'animate'
         fargs=(shape_specs, ax),
-        init_func=lambda: init(
-            (sp.patch for sp in shape_specs), ax
-        ),  # Use a lambda to call init correctly
+        init_func=lambda: init(shape_specs, ax),  # Use a lambda to call init correctly
         frames=FRAMES,
         interval=20,
         blit=True,
