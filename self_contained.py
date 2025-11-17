@@ -15,7 +15,6 @@ from matplotlib.axes import Axes
 # Define parameters
 nx = 20
 ny = 20
-FRAMES = 200
 ARC_LINEWIDTH = 3
 
 
@@ -161,9 +160,9 @@ def create_shapes(data: str, coords: dict[str, float]) -> list[ShapeDefinition]:
     return result
 
 
-def draw_scene(shape_list: Iterator[ShapeDefinition], i: int, ax: Axes, visible=True):
+def draw_scene(i: int, shape_list: Iterator[ShapeDefinition], ax: Axes, visible=True):
 
-    tween_val = pytweening.easeOutCubic(i / FRAMES)
+    tween_val = pytweening.easeOutCubic(i / ANI_FRAMES)
     progress = 1 - tween_val  # We run backwards ;-)
     boxes: list[Bbox] = []
 
@@ -213,23 +212,51 @@ def draw_scene(shape_list: Iterator[ShapeDefinition], i: int, ax: Axes, visible=
 
 
 def init(shape_list: Iterator[ShapeDefinition], ax: Axes) -> list[Patch]:
-    draw_scene(shape_list, FRAMES, ax, visible=False)
+    draw_scene(0, shape_list, ax, visible=False)
     return [sh.patch for sh in shape_list]
 
-
-def animate(
+def ani_controller(
     i, shape_list: Iterator[ShapeDefinition], ax: Axes
-) -> Iterator[MyArc | MyCircle | MyPolygon]:
+) -> list[MyArc | MyCircle | MyPolygon]:
+    if i < STILL_START:
+        return animate_logo(i, shape_list, ax)
+    elif i < ZOOM_START:
+        return [s.patch for s in shape_list]
+
+    else:
+        return zoom_axes(i-ZOOM_START, shape_list, ax)
+
+def animate_logo(
+    i, shape_list: Iterator[ShapeDefinition], ax: Axes
+) -> list[MyArc | MyCircle | MyPolygon]:
     """
     Updates the position and rotation of a list of patches for each frame 'i'.
     """
-    draw_scene(shape_list, i + 1, ax)
+    draw_scene(i + 1, shape_list, ax)
     # 4. Return the list of modified artists (required for blitting)
 
     return [cp.patch for cp in shape_list]
 
 
 if __name__ == "__main__":
+
+    def zoom_axes(
+        i, shape_list: Iterator[ShapeDefinition], ax: Axes
+    ) -> list[MyArc | MyCircle | MyPolygon]:
+    # Use the existing animate_zoom logic
+        START_LIMIT = 4.0
+        END_LIMIT = 1.25
+        MIN_LIMIT = -0.25
+
+        t = i / ZOOM_FRAMES
+
+        # Use linear interpolation for simplicity in this example
+        current_limit = START_LIMIT + (END_LIMIT - START_LIMIT) * t
+
+        ax.set_xlim(MIN_LIMIT, current_limit)
+        ax.set_ylim(MIN_LIMIT, current_limit)
+
+        return [s.patch for s in shape_list]
 
     X = [
         15,
@@ -281,6 +308,12 @@ dot 0 1 0 0 x8 y5 x9 y5
 dot 0 1 0 0 x8 y0 x9 y0
 """
 
+    ANI_FRAMES = STILL_START = 200
+    STILL_FRAMES = 50
+    ZOOM_START = STILL_START + STILL_FRAMES
+    ZOOM_FRAMES = 100
+    TOTAL_FRAMES = ZOOM_START + ZOOM_FRAMES
+
     coords = {}
     for i, x in enumerate(XX):
         coords[f"x{i}"] = x
@@ -304,13 +337,13 @@ dot 0 1 0 0 x8 y0 x9 y0
 
     anim = animation.FuncAnimation(
         fig,
-        animate,
+        ani_controller,
         # Pass the rectangle object as a fixed argument to 'animate'
         fargs=(shape_specs, ax),
         init_func=lambda: init(shape_specs, ax),  # Use a lambda to call init correctly
-        frames=FRAMES,
+        frames=TOTAL_FRAMES,
         interval=20,
-        blit=True,
+        blit=False,
         # repeat_delay=8000,
         repeat=False,
     )
