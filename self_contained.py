@@ -245,16 +245,18 @@ if __name__ == "__main__":
     ) -> list[MyArc | MyCircle | MyPolygon]:
     # Use the existing animate_zoom logic
         START_LIMIT = 4.0
-        END_LIMIT = 1.25
-        MIN_LIMIT = -0.25
+        END_LIMIT = 1.05
+        START_ORIG = -0.25
+        END_ORIG = -0.05
 
         t = i / ZOOM_FRAMES
 
         # Use linear interpolation for simplicity in this example
+        current_orig = START_ORIG + (END_ORIG - START_ORIG) * t
         current_limit = START_LIMIT + (END_LIMIT - START_LIMIT) * t
 
-        ax.set_xlim(MIN_LIMIT, current_limit)
-        ax.set_ylim(MIN_LIMIT, current_limit)
+        ax.set_xlim(current_orig, current_limit)
+        ax.set_ylim(current_orig, current_limit)
 
         return [s.patch for s in shape_list]
 
