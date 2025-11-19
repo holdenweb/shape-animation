@@ -21,6 +21,52 @@ END_LIMIT = 1.05
 START_ORIG = -4
 END_ORIG = -0.05
 
+# Non-standardised logo coordinate data
+X = [
+    15,
+    175,
+    615,
+    785,
+    882,
+    962,
+    1141,
+    1214,
+    1291,
+    1379,
+    1439,
+    1530,
+    1615,
+    1679,
+    1717,
+    1851,
+    1925,
+    2085,
+    2215,
+    75,
+]
+Y = [87, 935, 1046, 1144, 1257, 2109, 2197, 2287]
+
+# Data comprising the Holden Web logo
+data = """\
+poly 2 3 1 1 x0 y1 x0 y4 x1 y4 x1 y1
+poly 0 1 0 0 x0 y2 x0 y3 x3 y3 x3 y2
+poly 0 1 0 0 x2 y1 x2 y4 x3 y4 x3 y1
+poly 0 1 0 0 x5 y1 x6 y1 x9 y4 x7 y4
+poly 0 1 0 0 x9 y4 x7 y4 x10 y1 x12 y1
+poly 0 1 0 0 x10 y1 x12 y1 x15 y4 x13 y4
+poly 0 1 0 0 x15 y4 x13 y4 x16 y1 x17 y1
+arc 3 4 0.15 0.15 x19 x8 y0 x8 y5
+dot 0 1 0 0 x8 y5 x9 y5
+dot 0 1 0 0 x8 y0 x9 y0
+"""
+
+# Animation parameters
+ANI_FRAMES = STILL_START = 200
+STILL_FRAMES = 50
+ZOOM_START = STILL_START + STILL_FRAMES
+ZOOM_FRAMES = 100
+TOTAL_FRAMES = ZOOM_START + ZOOM_FRAMES
+
 
 class ShapeDefinition:
 
@@ -166,6 +212,12 @@ def create_shapes(data: str, coords: dict[str, float]) -> list[ShapeDefinition]:
     return result
 
 
+def init(shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
+    # Get them on the axes, but keep them invisible until transformed
+    draw_scene(0, shape_list, ax, visible=False)
+    return [sh.patch for sh in shape_list]
+
+
 def draw_scene(i: int, shape_list: list[ShapeDefinition], ax: Axes, visible=True):
 
     tween_val = pytweening.easeOutCubic(i / ANI_FRAMES)
@@ -207,9 +259,18 @@ def draw_scene(i: int, shape_list: list[ShapeDefinition], ax: Axes, visible=True
         cp.set_transform(tfm + ax.transData)  # Re-apply the full transform
 
 
-def init(shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
-    draw_scene(0, shape_list, ax, visible=False)
-    return [sh.patch for sh in shape_list]
+def axes_animation(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
+    # Use the existing animate_zoom logic
+    t = i / ZOOM_FRAMES
+
+    # Use linear interpolation for simplicity in this example
+    current_orig = START_ORIG + (END_ORIG - START_ORIG) * t
+    current_limit = START_LIMIT + (END_LIMIT - START_LIMIT) * t
+
+    ax.set_xlim(current_orig, current_limit)
+    ax.set_ylim(current_orig, current_limit)
+
+    return [s.patch for s in shape_list]
 
 
 def ani_controller(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
@@ -230,45 +291,19 @@ def logo_animation(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPat
 
     return [cp.patch for cp in shape_list]
 
-if __name__ == "__main__":
 
-    def axes_animation(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
-        # Use the existing animate_zoom logic
-        t = i / ZOOM_FRAMES
 
-        # Use linear interpolation for simplicity in this example
-        current_orig = START_ORIG + (END_ORIG - START_ORIG) * t
-        current_limit = START_LIMIT + (END_LIMIT - START_LIMIT) * t
-
-        ax.set_xlim(current_orig, current_limit)
-        ax.set_ylim(current_orig, current_limit)
-
-        return [s.patch for s in shape_list]
-
-    X = [
-        15,
-        175,
-        615,
-        785,
-        882,
-        962,
-        1141,
-        1214,
-        1291,
-        1379,
-        1439,
-        1530,
-        1615,
-        1679,
-        1717,
-        1851,
-        1925,
-        2085,
-        2215,
-        75,
-    ]
-    Y = [87, 935, 1046, 1144, 1257, 2109, 2197, 2287]
-
+def main(
+    X,
+    Y,
+    ShapeDefinition,
+    create_shapes,
+    data,
+    START_ORIG,
+    START_LIMIT,
+    ani_controller,
+    init,
+):
     # Standardise the X and Y ranges
     # This is the format the values should be
     # stored in, and why they are referenced
@@ -280,26 +315,6 @@ if __name__ == "__main__":
     maxx, maxy = max(X), max(Y)
     XX = XX / maxx
     YY = YY / maxy
-
-    # Data comprising the Holden Web logo
-    data = """\
-poly 2 3 1 1 x0 y1 x0 y4 x1 y4 x1 y1
-poly 0 1 0 0 x0 y2 x0 y3 x3 y3 x3 y2
-poly 0 1 0 0 x2 y1 x2 y4 x3 y4 x3 y1
-poly 0 1 0 0 x5 y1 x6 y1 x9 y4 x7 y4
-poly 0 1 0 0 x9 y4 x7 y4 x10 y1 x12 y1
-poly 0 1 0 0 x10 y1 x12 y1 x15 y4 x13 y4
-poly 0 1 0 0 x15 y4 x13 y4 x16 y1 x17 y1
-arc 3 4 0.15 0.15 x19 x8 y0 x8 y5
-dot 0 1 0 0 x8 y5 x9 y5
-dot 0 1 0 0 x8 y0 x9 y0
-"""
-
-    ANI_FRAMES = STILL_START = 200
-    STILL_FRAMES = 50
-    ZOOM_START = STILL_START + STILL_FRAMES
-    ZOOM_FRAMES = 100
-    TOTAL_FRAMES = ZOOM_START + ZOOM_FRAMES
 
     coords = {}
     for i, x in enumerate(XX):
@@ -327,7 +342,9 @@ dot 0 1 0 0 x8 y0 x9 y0
         ani_controller,
         # Pass the rectangle object as a fixed argument to 'animate'
         fargs=(shape_specs, ax),
-        init_func=lambda: init(shape_specs, ax),  # Use a lambda to call init correctly
+        init_func=lambda: init(
+            shape_specs, ax
+        ),  # Use a lambda to call init correctly
         frames=TOTAL_FRAMES,
         interval=20,
         blit=False,
@@ -336,4 +353,11 @@ dot 0 1 0 0 x8 y0 x9 y0
     )
 
     plt.show()
+
+
+if __name__ == "__main__":
+
+
+
+    main(X, Y, ShapeDefinition, create_shapes, data, START_ORIG, START_LIMIT, ani_controller, init)
     print("Done!")
