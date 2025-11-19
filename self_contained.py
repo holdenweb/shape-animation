@@ -16,6 +16,11 @@ nx = 20
 ny = 20
 ARC_LINEWIDTH = 3
 
+START_LIMIT = 4.0
+END_LIMIT = 1.05
+START_ORIG = -4
+END_ORIG = -0.05
+
 
 class ShapeDefinition:
 
@@ -23,17 +28,17 @@ class ShapeDefinition:
     def __init__(
         self, theta: float, s: float, xt: float, yt: float, shape: str, *args, **kwargs
     ):
-        shapes: MyPatch = {"poly": MyPolygon, "dot": MyCircle, "arc": MyArc}[shape]
-        p_type: MyPatch =
+        shapes: MyPatch = {"poly": MyPolygon, "dot": MyCircle, "arc": MyArc}
+        p_type: type[MyPatch] = shapes[shape]
         self.patch: MyPatch = p_type(self, *args, color='black', **kwargs)
         self.theta = theta
         self.s = s
         self.t = (xt, yt)
         self.lw = self.patch.get_linewidth()
         self.shape = shape
-        self.theta = 1 + (8 * pi * random.random())
+        self.theta = 1 + (15 * pi * random.random())
         self.s = 10 * random.random()
-        self.t = (random.random() * 5 - 2.5, random.random() * 5 - 2.5)
+        self.t = (random.random() * 8 - 4, random.random() * 8 - 4)
 
     def set_centroid(self, x: float, y: float):
         self.centroid: tuple[float, float] = (x, y)
@@ -227,15 +232,8 @@ def logo_animation(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPat
 
 if __name__ == "__main__":
 
-
-
     def axes_animation(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
         # Use the existing animate_zoom logic
-        START_LIMIT = 4.0
-        END_LIMIT = 1.05
-        START_ORIG = -0.25
-        END_ORIG = -0.05
-
         t = i / ZOOM_FRAMES
 
         # Use linear interpolation for simplicity in this example
@@ -313,8 +311,8 @@ dot 0 1 0 0 x8 y0 x9 y0
     # Setup figure and axes
     fig, ax = plt.subplots()
     ax.set_aspect(1)
-    ax.set_xlim(-0.25, 4)  # Added margin for translation
-    ax.set_ylim(-0.25, 4)
+    ax.set_xlim(START_ORIG, START_LIMIT)  # Added margin for translation
+    ax.set_ylim(START_ORIG, START_LIMIT)
 
     # Add patches to axes
     for holder in shape_specs:
