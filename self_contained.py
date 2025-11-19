@@ -1,14 +1,13 @@
 from matplotlib import pyplot as plt
 from matplotlib import animation
-from matplotlib.patches import Patch, Wedge, Circle, Polygon
-from matplotlib.transforms import Affine2D, Bbox
+from matplotlib.patches import Wedge, Circle, Polygon
+from matplotlib.transforms import Affine2D
 from math import pi, sqrt
 import numpy as np
 import random
 import pytweening
 
 # typing hacks
-from collections.abc import Iterator
 from matplotlib.axes import Axes
 
 # --- GLOBAL/INIT SETUP ---
@@ -21,9 +20,12 @@ ARC_LINEWIDTH = 3
 class ShapeDefinition:
 
 
-    def __init__(self, theta, s, xt, yt, shape, *args, **kwargs):
-        p_type = {"poly": MyPolygon, "dot": MyCircle, "arc": MyArc}[shape]
-        self.patch: Patch = p_type(self, *args, color='black', **kwargs)
+    def __init__(
+        self, theta: float, s: float, xt: float, yt: float, shape: str, *args, **kwargs
+    ):
+        shapes: MyPatch = {"poly": MyPolygon, "dot": MyCircle, "arc": MyArc}[shape]
+        p_type: MyPatch =
+        self.patch: MyPatch = p_type(self, *args, color='black', **kwargs)
         self.theta = theta
         self.s = s
         self.t = (xt, yt)
@@ -32,8 +34,6 @@ class ShapeDefinition:
         self.theta = 1 + (8 * pi * random.random())
         self.s = 10 * random.random()
         self.t = (random.random() * 5 - 2.5, random.random() * 5 - 2.5)
-
-
 
     def set_centroid(self, x: float, y: float):
         self.centroid: tuple[float, float] = (x, y)
@@ -106,7 +106,6 @@ class MyArc(Wedge):
 
 class MyPolygon(Polygon):
 
-
     def __init__(self, shape, coords, *args, **kwargs):
         points = pairs_of(coords)
         shape.set_centroid(*(sum(q) / len(q) for q in zip(*points)))
@@ -115,12 +114,14 @@ class MyPolygon(Polygon):
 
 class MyCircle(Circle):
 
-
     def __init__(self, shape, coords, *args, **kwargs):
         (cx, cy), (px, py) = pairs_of(coords)
         shape.set_centroid(cx, cy)
         radius = sqrt((px - cx) ** 2 + (py - cy) ** 2)
         super().__init__(shape.centroid, radius, *args, **kwargs)
+
+
+type MyPatch = MyArc | MyCircle | MyPolygon
 
 
 def pairs_of(coords):
@@ -160,11 +161,10 @@ def create_shapes(data: str, coords: dict[str, float]) -> list[ShapeDefinition]:
     return result
 
 
-def draw_scene(i: int, shape_list: Iterator[ShapeDefinition], ax: Axes, visible=True):
+def draw_scene(i: int, shape_list: list[ShapeDefinition], ax: Axes, visible=True):
 
     tween_val = pytweening.easeOutCubic(i / ANI_FRAMES)
     progress = 1 - tween_val  # We run backwards ;-)
-    boxes: list[Bbox] = []
 
     for shape in shape_list:
         cp = shape.patch
@@ -190,45 +190,33 @@ def draw_scene(i: int, shape_list: Iterator[ShapeDefinition], ax: Axes, visible=
         tfm = tfm.translate(x_to_origin, y_to_origin)
 
         # 2b. Rotate (The ONLY operation done at the origin)
-        tfm = tfm.rotate(theta_rad)
-
-        # 2c. Translate back from Origin (restores the patch's original position)
-        tfm = tfm.translate(x_from_origin, y_from_origin)
-
-        tfm = tfm.scale(scale_factor)
-
-        # 2d. Apply the Animation Offset (The final translation)
-        tfm = tfm.translate(xt, yt)
+        tfm = (
+            tfm.rotate(theta_rad)
+            .translate(x_from_origin, y_from_origin)
+            .scale(scale_factor)
+            .translate(xt, yt)
+        )
 
         # 3. Apply the combined transform to the existing patch
         cp.set_visible(visible)
-        cp.set_transform(tfm)
-        boxes.append(cp.get_extents())
-        cp.set_transform(tfm + ax.transData) # Re-apply the full transform        boxes.append(cp.get_extents())
-
-    #ax_lim = 4 - 2.7 * tween_val
-    #ax.set_xlim(-ax_lim / 4, ax_lim)
-    #ax.set_ylim(-ax_lim / 4, ax_lim)
+        cp.set_transform(tfm + ax.transData)  # Re-apply the full transform
 
 
-def init(shape_list: Iterator[ShapeDefinition], ax: Axes) -> list[Patch]:
+def init(shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
     draw_scene(0, shape_list, ax, visible=False)
     return [sh.patch for sh in shape_list]
 
-def ani_controller(
-    i, shape_list: Iterator[ShapeDefinition], ax: Axes
-) -> list[MyArc | MyCircle | MyPolygon]:
+
+def ani_controller(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
     if i < STILL_START:
-        return animate_logo(i, shape_list, ax)
+        return logo_animation(i, shape_list, ax)
     elif i < ZOOM_START:
         return [s.patch for s in shape_list]
-
     else:
-        return zoom_axes(i-ZOOM_START, shape_list, ax)
+        return axes_animation(i - ZOOM_START, shape_list, ax)
 
-def animate_logo(
-    i, shape_list: Iterator[ShapeDefinition], ax: Axes
-) -> list[MyArc | MyCircle | MyPolygon]:
+
+def logo_animation(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
     """
     Updates the position and rotation of a list of patches for each frame 'i'.
     """
@@ -237,13 +225,12 @@ def animate_logo(
 
     return [cp.patch for cp in shape_list]
 
-
 if __name__ == "__main__":
 
-    def zoom_axes(
-        i, shape_list: Iterator[ShapeDefinition], ax: Axes
-    ) -> list[MyArc | MyCircle | MyPolygon]:
-    # Use the existing animate_zoom logic
+
+
+    def axes_animation(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
+        # Use the existing animate_zoom logic
         START_LIMIT = 4.0
         END_LIMIT = 1.05
         START_ORIG = -0.25
