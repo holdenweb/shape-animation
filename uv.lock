@@ -1066,7 +1066,7 @@ wheels = [
 
 [[package]]
 name = "logo-data"
-version = "0.4.2b1"
+version = "0.4.2b2"
 source = { virtual = "." }
 dependencies = [
     { name = "ipycanvas" },
@@ -1081,6 +1081,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "black" },
+    { name = "jupyter" },
     { name = "mypy" },
     { name = "pytest" },
 ]
@@ -1099,6 +1100,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "black", specifier = ">=25.11.0" },
+    { name = "jupyter", specifier = ">=1.1.1" },
     { name = "mypy", specifier = ">=1.18.2" },
     { name = "pytest", specifier = ">=9.0.1" },
 ]

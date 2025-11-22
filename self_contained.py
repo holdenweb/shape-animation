@@ -1,7 +1,8 @@
 from matplotlib import pyplot as plt
 from matplotlib import animation
+from matplotlib.axis import Axis
 from matplotlib.patches import Wedge, Circle, Polygon
-from matplotlib.transforms import Affine2D
+from matplotlib.transforms import Affine2D, Bbox
 from math import pi, sqrt
 import numpy as np
 import random
@@ -293,15 +294,12 @@ def logo_animation(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPat
 
 
 
-def main(
+def run_animation(
     X,
     Y,
-    ShapeDefinition,
-    create_shapes,
     data,
     START_ORIG,
     START_LIMIT,
-    ani_controller,
     init,
 ):
     # Standardise the X and Y ranges
@@ -322,7 +320,7 @@ def main(
     for i, y in enumerate(YY):
         coords[f"y{i}"] = -y + 1
 
-    shape_specs: list[ShapeDefinition] = create_shapes(data, coords)
+    shape_defs: list[ShapeDefinition] = create_shapes(data, coords)
     # Setup figure and axes
     fig, ax = plt.subplots()
     ax.set_aspect(1)
@@ -330,7 +328,7 @@ def main(
     ax.set_ylim(START_ORIG, START_LIMIT)
 
     # Add patches to axes
-    for holder in shape_specs:
+    for holder in shape_defs:
         ax.add_patch(holder.patch)
         holder.patch.set_visible(False)
 
@@ -341,10 +339,8 @@ def main(
         fig,
         ani_controller,
         # Pass the rectangle object as a fixed argument to 'animate'
-        fargs=(shape_specs, ax),
-        init_func=lambda: init(
-            shape_specs, ax
-        ),  # Use a lambda to call init correctly
+        fargs=(shape_defs, ax),
+        init_func=lambda: init(shape_defs, ax),  # Use a lambda to call init correctly
         frames=TOTAL_FRAMES,
         interval=20,
         blit=False,
@@ -354,10 +350,24 @@ def main(
 
     plt.show()
 
+    bb = []
+    for holder in shape_defs:
+        we = holder.patch.we = holder.patch.get_window_extent().transformed(
+            ax.transAxes.inverted()
+        )
+        bb.append(we)
+        print(f"Window extent:\n{we}")
+    print(f"Figure extent: {Bbox.union(bb)}")
+    return anim
+
+
+def main():
+    # Injects dependencies, some of which might better be globals.
+    # However, this is the state of the art.
+    run_animation(X, Y, data, START_ORIG, START_LIMIT, init)
 
 if __name__ == "__main__":
 
-
-
-    main(X, Y, ShapeDefinition, create_shapes, data, START_ORIG, START_LIMIT, ani_controller, init)
+    anim = main()
+    plt.show()
     print("Done!")
