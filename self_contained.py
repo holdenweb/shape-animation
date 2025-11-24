@@ -185,6 +185,64 @@ def pairs_of(coords):
     return points
 
 
+
+
+# Insert this function into your code, perhaps before draw_scene
+def _update_bounding_box(ax: Axes, patches: list[MyPatch], show_bbox: bool):
+    """
+    Calculates the combined bounding box for all patches and updates a
+    persistent Rectangle object if show_bbox is True.
+    """
+    # Use a persistent attribute on the Axes to store the bbox rectangle
+    bbox_rect: Rectangle = getattr(ax, '_bbox_rect', None)
+
+    if not show_bbox and bbox_rect is not None:
+        # Hide the rectangle if it exists but is no longer needed
+        bbox_rect.set_visible(False)
+        return
+
+    if not show_bbox:
+        # Nothing to do if not showing and it doesn't exist
+        return
+
+    # Calculate the union of all patch window extents
+    # Note: get_window_extent returns the bounding box in figure/display units.
+    # The transformation ax.transAxes.inverted() converts these units back to
+    # the 0-to-1 range of the Axes, giving a figure-relative Bbox.
+    bb = [
+        patch.get_window_extent().transformed(ax.transAxes.inverted())
+        for patch in patches
+        if patch.get_visible() # Only include visible patches
+    ]
+
+    if not bb:
+        return # Nothing to bound
+
+    bbox: Bbox = Bbox.union(bb)
+
+    if bbox_rect is None:
+        # Create the Rectangle on the first call
+        bbox_rect = Rectangle(
+            bbox.p0,
+            bbox.width,
+            bbox.height,
+            color='red', # Use a visible color
+            linewidth=2,
+            fill=False, # Don't fill the box
+            zorder=10,  # Ensure it draws on top
+        )
+        # We attach the rectangle to the figure's transform space so it scales
+        # with the entire axes view, not the data coordinates.
+        bbox_rect.set_transform(ax.transAxes)
+        ax.add_patch(bbox_rect)
+        ax._bbox_rect = bbox_rect # Store it persistently
+
+    # Update the existing rectangle's position and size
+    bbox_rect.set_xy(bbox.p0)
+    bbox_rect.set_width(bbox.width)
+    bbox_rect.set_height(bbox.height)
+    bbox_rect.set_visible(True)
+
 def create_shapes(data: str, coords: dict[str, float]) -> list[ShapeDefinition]:
     """
     Parse data string and plot shapes using matplotlib patches.
@@ -266,22 +324,24 @@ def draw_scene(
         cp.set_visible(visible)
         cp.set_transform(tfm + ax.transData)  # Re-apply the full transform
 
-    show_bbox = True
-    if show_bbox:
-        bb = [
-            patch.get_window_extent().transformed(ax.transAxes.inverted())
-            for patch in patches
-        ]
-        bbox = Bbox.union(bb)
-        bbox_rect = Rectangle(
-            bbox.p0, bbox.width, bbox.height, color='black', linewidth=5
-        )
-        bbox_rect.set_transform(ax.figure.transFigure)
-        patches.append(bbox_rect)
+    # --- Bounding Box Update (NEW/REPLACED LOGIC) ---
+    _update_bounding_box(ax, patches, show_bbox)
+    # --------------------------------------------------
 
     return patches
 
-def axes_animation(i, shape_defs: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
+
+def logo_animation(
+    i, shape_list: list[ShapeDefinition], ax: Axes, show_bbox: bool
+) -> list[MyPatch]:
+    """
+    Updates the position and rotation of a list of patches for each frame 'i'.
+    """
+    return draw_scene(i + 1, shape_list, ax, show_bbox=show_bbox)
+
+def axes_animation(
+    i, shape_defs: list[ShapeDefinition], ax: Axes, show_bbox: bool
+) -> list[MyPatch]:
     # Use the existing animate_zoom logic
     t = i / ZOOM_FRAMES
 
@@ -292,27 +352,20 @@ def axes_animation(i, shape_defs: list[ShapeDefinition], ax: Axes) -> list[MyPat
     ax.set_xlim(current_orig, current_limit)
     ax.set_ylim(current_orig, current_limit)
 
-    return [s.patch for s in shape_defs]
+    patches = [s.patch for s in shape_defs]
+    _update_bounding_box(ax, patches, show_bbox)
+    return patches
 
 
-def ani_controller(i, shape_defs: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
+def ani_controller(
+    i, shape_defs: list[ShapeDefinition], ax: Axes, show_bbox: bool
+) -> list[MyPatch]:
     if i < STILL_START:
-        return logo_animation(i, shape_defs, ax)
+        return logo_animation(i, shape_defs, ax, show_bbox)
     elif i < ZOOM_START:
         return [s.patch for s in shape_defs]
     else:
-        return axes_animation(i - ZOOM_START, shape_defs, ax)
-
-
-def logo_animation(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
-    """
-    Updates the position and rotation of a list of patches for each frame 'i'.
-    """
-    draw_scene(i + 1, shape_list, ax, show_bbox=(i + 1 == STILL_START))
-    # 4. Return the list of modified artists (required for blitting)
-
-    return [cp.patch for cp in shape_list]
-
+        return axes_animation(i - ZOOM_START, shape_defs, ax, show_bbox)
 
 
 def run_animation(
@@ -363,7 +416,7 @@ def run_animation(
         fig,
         ani_controller,
         # Pass the rectangle object as a fixed argument to 'animate'
-        fargs=(shape_defs, ax),
+        fargs=(shape_defs, ax, show_bbox),
         init_func=lambda: init(shape_defs, ax),  # Use a lambda to call init correctly
         frames=TOTAL_FRAMES,
         interval=20,
@@ -378,7 +431,7 @@ def run_animation(
 def main():
     # Injects dependencies, some of which might better be globals.
     # However, this is the state of the art.
-    return run_animation(X, Y, data, START_ORIG, START_LIMIT, init)
+    return run_animation(X, Y, data, START_ORIG, START_LIMIT, init, show_bbox=False)
 
 if __name__ == "__main__":
 
