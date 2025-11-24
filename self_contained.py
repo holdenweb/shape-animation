@@ -17,10 +17,6 @@ nx = 20
 ny = 20
 ARC_LINEWIDTH = 3
 
-START_LIMIT = 4.0
-END_LIMIT = 1.05
-START_ORIG = -4
-END_ORIG = -0.05
 
 # Non-standardised logo coordinate data
 X = [
@@ -65,7 +61,7 @@ dot 0 1 0 0 x8 y0 x9 y0
 ANI_FRAMES = STILL_START = 200
 STILL_FRAMES = 50
 ZOOM_START = STILL_START + STILL_FRAMES
-ZOOM_FRAMES = 100
+ZOOM_FRAMES = 150
 TOTAL_FRAMES = ZOOM_START + ZOOM_FRAMES
 
 
@@ -342,15 +338,29 @@ def logo_animation(
 def axes_animation(
     i, shape_defs: list[ShapeDefinition], ax: Axes, show_bbox: bool
 ) -> list[MyPatch]:
-    # Use the existing animate_zoom logic
+
+    # Get initial and final limits from the axes object
+    START_ORIG, START_LIMIT = ax.get_xlim() # Get the limits at the start of the zoom phase
+    END_ORIG, END_LIMIT = ax._final_xlim # Use the stored calculated limits
+
     t = i / ZOOM_FRAMES
 
-    # Use linear interpolation for simplicity in this example
-    current_orig = START_ORIG + (END_ORIG - START_ORIG) * t
-    current_limit = START_LIMIT + (END_LIMIT - START_LIMIT) * t
+    # Interpolate for the X-axis
+    current_orig_x = START_ORIG + (END_ORIG - START_ORIG) * t
+    current_limit_x = START_LIMIT + (END_LIMIT - START_LIMIT) * t
 
-    ax.set_xlim(current_orig, current_limit)
-    ax.set_ylim(current_orig, current_limit)
+    # Since the aspect ratio is maintained, Y limits must match X limits
+    # Get Y-limits from the stored target limits
+    Y_START_ORIG, Y_START_LIMIT = ax.get_ylim()
+    Y_END_ORIG, Y_END_LIMIT = ax._final_ylim
+
+    # Interpolate for the Y-axis
+    current_orig_y = Y_START_ORIG + (Y_END_ORIG - Y_START_ORIG) * t
+    current_limit_y = Y_START_LIMIT + (Y_END_LIMIT - Y_START_LIMIT) * t
+
+    # Set the new axis limits
+    ax.set_xlim(current_orig_x, current_limit_x)
+    ax.set_ylim(current_orig_y, current_limit_y)
 
     patches = [s.patch for s in shape_defs]
     _update_bounding_box(ax, patches, show_bbox)
@@ -396,11 +406,39 @@ def run_animation(
         coords[f"y{i}"] = -y + 1
 
     shape_defs: list[ShapeDefinition] = create_shapes(data, coords)
+    # --- NEW LIMITS CALCULATION ---
+    # 1. Get the bounding box of the final, un-transformed graphic
+    final_bbox_data = get_final_bbox_data(shape_defs)
+
+    # Bounding box dimensions
+    width = final_bbox_data.width
+    height = final_bbox_data.height
+    center_x = final_bbox_data.x0 + width / 2
+    center_y = final_bbox_data.y0 + height / 2
+
+    # 2. Determine the limit based on the largest dimension and 95% rule
+    # The visible data range should be max(width, height) / 0.95
+    # i.e., largest_dim = 95% of the axis span
+    largest_dim = max(width, height)
+    target_span = largest_dim / 0.95
+
+    # 3. Calculate the new END_ORIG and END_LIMIT to center the graphic
+    # The axis span must be 'target_span' on both axes to maintain aspect ratio (ax.set_aspect(1))
+    new_end_xlim = (center_x - target_span / 2, center_x + target_span / 2)
+    new_end_ylim = (center_y - target_span / 2, center_y + target_span / 2)
+
     # Setup figure and axes
     fig, ax = plt.subplots()
     fig.set_figwidth(10)
     fig.set_figheight(8)
+    ax.set_axis_off()
     ax.set_aspect(1)
+    fig.tight_layout()
+    # Store the new limits on the axes object for use in the animation loop
+    ax._final_xlim = new_end_xlim
+    ax._final_ylim = new_end_ylim
+    # --------------------------------
+
     ax.set_xlim(START_ORIG, START_LIMIT)  # Added margin for translation
     ax.set_ylim(START_ORIG, START_LIMIT)
 
@@ -428,9 +466,55 @@ def run_animation(
     return anim
 
 
+def get_final_bbox_data(shape_defs: list[ShapeDefinition]) -> Bbox:
+    """
+    Calculates the Bbox of the final, un-transformed graphic in data coordinates.
+    """
+    # Temporarily apply the final transform (i=ANI_FRAMES) and get the extent
+
+    # 1. Manually calculate the final transform for i = ANI_FRAMES
+    final_transform = Affine2D()
+
+    # In the draw_scene logic, when i = ANI_FRAMES, the progress is 0.
+    # progress = 1 - pytweening.easeOutCubic(ANI_FRAMES / ANI_FRAMES) = 0
+    # This means scale_factor=1, theta_rad=0, and xt/yt = 0.
+    # The final transform is just the data transform.
+
+    # 2. Get the list of vertex points for all patches
+    points = []
+    for shape_def in shape_defs:
+        patch = shape_def.patch
+        # Patch vertices are defined in data coordinates (0-to-1 range)
+
+        # NOTE: get_path().get_extents() returns the bounds in the patch's
+        # coordinate system (which is Data Coordinates here, since no transform
+        # is set on the patches yet).
+
+        # We need the extent of the patch's path *before* any transform.
+        # This assumes the original patches (before animation) are in the
+        # 0-to-1 data coordinate space.
+        ####### patch.get_window_extent().transformed(ax.transAxes.inverted())
+        extent = patch.get_window_extent()
+        if extent is not None:
+             points.extend([extent.p0, extent.p1])
+
+    # Create the bounding box from these points
+    if not points:
+        return Bbox([[0, 0], [1, 1]]) # Default to the original extent
+
+    # Calculate the union of all extents
+    return Bbox.union(
+        [
+            Bbox.from_extents(p[0], p[1], p[2], p[3])
+            for p in np.array(points).reshape(-1, 4)
+        ]
+    )
+
 def main():
     # Injects dependencies, some of which might better be globals.
     # However, this is the state of the art.
+    START_ORIG = -3
+    START_LIMIT = 4
     return run_animation(X, Y, data, START_ORIG, START_LIMIT, init, show_bbox=False)
 
 if __name__ == "__main__":
