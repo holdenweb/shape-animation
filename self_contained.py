@@ -1,7 +1,7 @@
 from matplotlib import pyplot as plt
 from matplotlib import animation
 from matplotlib.axis import Axis
-from matplotlib.patches import Wedge, Circle, Polygon
+from matplotlib.patches import Wedge, Circle, Polygon, Rectangle
 from matplotlib.transforms import Affine2D, Bbox
 from math import pi, sqrt
 import numpy as np
@@ -75,7 +75,11 @@ class ShapeDefinition:
     def __init__(
         self, theta: float, s: float, xt: float, yt: float, shape: str, *args, **kwargs
     ):
-        shapes: MyPatch = {"poly": MyPolygon, "dot": MyCircle, "arc": MyArc}
+        shapes: dict[str, type[MyPatch]] = {
+            "poly": MyPolygon,
+            "dot": MyCircle,
+            "arc": MyArc,
+        }
         p_type: type[MyPatch] = shapes[shape]
         self.patch: MyPatch = p_type(self, *args, color='black', **kwargs)
         self.theta = theta
@@ -215,17 +219,20 @@ def create_shapes(data: str, coords: dict[str, float]) -> list[ShapeDefinition]:
 
 def init(shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
     # Get them on the axes, but keep them invisible until transformed
-    draw_scene(0, shape_list, ax, visible=False)
-    return [sh.patch for sh in shape_list]
+    return draw_scene(0, shape_list, ax, visible=False)
 
 
-def draw_scene(i: int, shape_list: list[ShapeDefinition], ax: Axes, visible=True):
+def draw_scene(
+    i: int, shape_defs: list[ShapeDefinition], ax: Axes, visible=True, show_bbox=False
+):
 
     tween_val = pytweening.easeOutCubic(i / ANI_FRAMES)
     progress = 1 - tween_val  # We run backwards ;-)
 
-    for shape in shape_list:
+    patches = []
+    for shape in shape_defs:
         cp = shape.patch
+        patches.append(cp)
         scale_factor = 1 + (shape.s - 1) * progress
 
         ## 1. Calculate the rotation and translation for frame 'i'
@@ -259,8 +266,22 @@ def draw_scene(i: int, shape_list: list[ShapeDefinition], ax: Axes, visible=True
         cp.set_visible(visible)
         cp.set_transform(tfm + ax.transData)  # Re-apply the full transform
 
+    show_bbox = True
+    if show_bbox:
+        bb = [
+            patch.get_window_extent().transformed(ax.transAxes.inverted())
+            for patch in patches
+        ]
+        bbox = Bbox.union(bb)
+        bbox_rect = Rectangle(
+            bbox.p0, bbox.width, bbox.height, color='black', linewidth=5
+        )
+        bbox_rect.set_transform(ax.figure.transFigure)
+        patches.append(bbox_rect)
 
-def axes_animation(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
+    return patches
+
+def axes_animation(i, shape_defs: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
     # Use the existing animate_zoom logic
     t = i / ZOOM_FRAMES
 
@@ -271,23 +292,23 @@ def axes_animation(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPat
     ax.set_xlim(current_orig, current_limit)
     ax.set_ylim(current_orig, current_limit)
 
-    return [s.patch for s in shape_list]
+    return [s.patch for s in shape_defs]
 
 
-def ani_controller(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
+def ani_controller(i, shape_defs: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
     if i < STILL_START:
-        return logo_animation(i, shape_list, ax)
+        return logo_animation(i, shape_defs, ax)
     elif i < ZOOM_START:
-        return [s.patch for s in shape_list]
+        return [s.patch for s in shape_defs]
     else:
-        return axes_animation(i - ZOOM_START, shape_list, ax)
+        return axes_animation(i - ZOOM_START, shape_defs, ax)
 
 
 def logo_animation(i, shape_list: list[ShapeDefinition], ax: Axes) -> list[MyPatch]:
     """
     Updates the position and rotation of a list of patches for each frame 'i'.
     """
-    draw_scene(i + 1, shape_list, ax)
+    draw_scene(i + 1, shape_list, ax, show_bbox=(i + 1 == STILL_START))
     # 4. Return the list of modified artists (required for blitting)
 
     return [cp.patch for cp in shape_list]
@@ -301,7 +322,8 @@ def run_animation(
     START_ORIG,
     START_LIMIT,
     init,
-):
+    show_bbox=False,
+) -> animation.FuncAnimation:
     # Standardise the X and Y ranges
     # This is the format the values should be
     # stored in, and why they are referenced
@@ -323,6 +345,8 @@ def run_animation(
     shape_defs: list[ShapeDefinition] = create_shapes(data, coords)
     # Setup figure and axes
     fig, ax = plt.subplots()
+    fig.set_figwidth(10)
+    fig.set_figheight(8)
     ax.set_aspect(1)
     ax.set_xlim(START_ORIG, START_LIMIT)  # Added margin for translation
     ax.set_ylim(START_ORIG, START_LIMIT)
@@ -348,23 +372,13 @@ def run_animation(
         repeat=False,
     )
 
-    plt.show()
-
-    bb = []
-    for holder in shape_defs:
-        we = holder.patch.we = holder.patch.get_window_extent().transformed(
-            ax.transAxes.inverted()
-        )
-        bb.append(we)
-        print(f"Window extent:\n{we}")
-    print(f"Figure extent: {Bbox.union(bb)}")
     return anim
 
 
 def main():
     # Injects dependencies, some of which might better be globals.
     # However, this is the state of the art.
-    run_animation(X, Y, data, START_ORIG, START_LIMIT, init)
+    return run_animation(X, Y, data, START_ORIG, START_LIMIT, init)
 
 if __name__ == "__main__":
 
